@@ -1,0 +1,732 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tiny Heroes - Episode 1</title>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: #14243c;
+}
+
+canvas { display: block; }
+
+#title {
+  position: absolute;
+  top: 18px;
+  width: 100%;
+  text-align: center;
+  color: white;
+  font-size: clamp(20px, 4vw, 34px);
+  font-weight: bold;
+  text-shadow: 0 3px 10px #26334d;
+  pointer-events: none;
+}
+
+#subtitle {
+  position: absolute;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90%, 650px);
+  padding: 15px 20px;
+  background: rgba(20, 25, 55, .85);
+  color: white;
+  border-radius: 16px;
+  text-align: center;
+  font-size: clamp(15px, 2vw, 21px);
+  line-height: 1.5;
+  border: 1px solid rgba(255,255,255,.3);
+}
+
+#controls {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+}
+
+button {
+  border: 0;
+  border-radius: 30px;
+  padding: 12px 24px;
+  font-size: 15px;
+  font-weight: bold;
+  background: #ffdb56;
+  color: #35264d;
+  cursor: pointer;
+}
+
+button:hover { background: #fff09a; }
+
+#progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 6px;
+  background: rgba(255,255,255,.2);
+}
+
+#bar {
+  height: 100%;
+  width: 0%;
+  background: #ffe56b;
+}
+</style>
+</head>
+
+<body>
+
+<div id="title">✨ THE SECRET WORLD OF TINY HEROES ✨</div>
+
+<div id="subtitle">Episode 1: The Magical Door</div>
+
+<div id="controls">
+  <button id="play">▶ Play Story</button>
+  <button id="replay">↻ Replay</button>
+</div>
+
+<div id="progress"><div id="bar"></div></div>
+
+<script type="module">
+import * as THREE from "three";
+
+// --------------------------------
+// BASIC THREE.JS SETUP
+// --------------------------------
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#91d9f5");
+scene.fog = new THREE.Fog("#91d9f5", 18, 45);
+
+const camera = new THREE.PerspectiveCamera(
+  48,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  100
+);
+
+camera.position.set(0, 5, 13);
+camera.lookAt(0, 2, 0);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+document.body.appendChild(renderer.domElement);
+
+// --------------------------------
+// LIGHTS
+// --------------------------------
+
+scene.add(new THREE.HemisphereLight(
+  0xffffff, 0x64804e, 2
+));
+
+const sunlight = new THREE.DirectionalLight(
+  0xffffff, 3
+);
+
+sunlight.position.set(-5, 12, 8);
+sunlight.castShadow = true;
+sunlight.shadow.mapSize.set(1024,1024);
+scene.add(sunlight);
+
+// --------------------------------
+// MATERIALS
+// --------------------------------
+
+function mat(color, roughness = .8) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness
+  });
+}
+
+const green = mat("#77d75c");
+const yellow = mat("#ffe06a");
+const blue = mat("#49c9f4");
+const pink = mat("#ff9fce");
+const white = mat("#ffffff");
+const black = mat("#24243b");
+const brown = mat("#87502f");
+const purple = mat("#9a53d9");
+
+// --------------------------------
+// OBJECT HELPERS
+// --------------------------------
+
+function sphere(parent, material, position, scale) {
+  const obj = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 24, 20),
+    material
+  );
+
+  obj.position.set(...position);
+  obj.scale.set(...scale);
+  obj.castShadow = true;
+  obj.receiveShadow = true;
+  parent.add(obj);
+
+  return obj;
+}
+
+function box(parent, material, position, scale) {
+  const obj = new THREE.Mesh(
+    new THREE.BoxGeometry(...scale),
+    material
+  );
+
+  obj.position.set(...position);
+  obj.castShadow = true;
+  obj.receiveShadow = true;
+  parent.add(obj);
+
+  return obj;
+}
+
+// --------------------------------
+// GARDEN
+// --------------------------------
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(50, 50),
+  mat("#79c96a")
+);
+
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.1;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Garden path
+const path = new THREE.Mesh(
+  new THREE.PlaneGeometry(3, 14),
+  mat("#dfc59b")
+);
+
+path.rotation.x = -Math.PI / 2;
+path.position.set(0, 0, -2);
+scene.add(path);
+
+// Trees
+for (let i = 0; i < 9; i++) {
+  const x = (i % 3 - 1) * 5;
+  const z = -3 - Math.floor(i / 3) * 3;
+
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(.3,.45,2,12),
+    brown
+  );
+
+  trunk.position.set(x,1,z);
+  scene.add(trunk);
+
+  sphere(scene, green, [x,2.7,z], [1.3,1.5,1.2]);
+}
+
+// Flowers
+for (let i = 0; i < 45; i++) {
+  const x = (Math.random() - .5) * 14;
+  const z = (Math.random() - .5) * 12;
+
+  sphere(
+    scene,
+    i % 2 ? pink : yellow,
+    [x,.12,z],
+    [.09,.09,.09]
+  );
+}
+
+// --------------------------------
+// BOBO THE BABY DRAGON
+// --------------------------------
+
+const bobo = new THREE.Group();
+scene.add(bobo);
+bobo.position.set(-3,0,2);
+
+const body = sphere(
+  bobo, green, [0,1,0], [.65,.75,.5]
+);
+
+const head = sphere(
+  bobo, green, [0,2,0], [.67,.65,.58]
+);
+
+// Belly
+sphere(bobo,yellow,[0,1,.45],[.4,.52,.15]);
+
+// Eyes
+const leftEye = sphere(
+  bobo,white,[-.25,2.12,.5],[.16,.2,.1]
+);
+
+const rightEye = sphere(
+  bobo,white,[.25,2.12,.5],[.16,.2,.1]
+);
+
+sphere(bobo,black,[-.23,2.1,.59],[.075,.1,.045]);
+sphere(bobo,black,[.27,2.1,.59],[.075,.1,.045]);
+
+// Nose
+sphere(bobo,pink,[0,1.94,.61],[.11,.07,.07]);
+
+// Mouth
+const mouth = new THREE.Mesh(
+  new THREE.TorusGeometry(.12,.025,8,20,Math.PI),
+  black
+);
+mouth.position.set(0,1.83,.57);
+mouth.rotation.z = Math.PI;
+bobo.add(mouth);
+
+// Horns
+sphere(bobo,yellow,[-.4,2.55,0],[.14,.3,.14]);
+sphere(bobo,yellow,[.4,2.55,0],[.14,.3,.14]);
+
+// Wings
+const wings = [];
+
+for (const side of [-1,1]) {
+  const wing = sphere(
+    bobo,blue,[side*.62,1.5,-.2],[.45,.12,.38]
+  );
+  wings.push({wing,side});
+}
+
+// Arms
+const arms = [];
+
+for (const side of [-1,1]) {
+  const arm = sphere(
+    bobo,green,[side*.55,1.35,.15],[.16,.38,.17]
+  );
+  arms.push({arm,side});
+}
+
+// Legs
+const legs = [];
+
+for (const side of [-1,1]) {
+  const leg = sphere(
+    bobo,green,[side*.3,.43,.12],[.2,.3,.2]
+  );
+  legs.push({leg,side});
+}
+
+// --------------------------------
+// MIMI THE RABBIT
+// --------------------------------
+
+const mimi = new THREE.Group();
+scene.add(mimi);
+mimi.position.set(4,0,2);
+mimi.visible = false;
+
+sphere(mimi,white,[0,1,0],[.55,.7,.45]);
+sphere(mimi,white,[0,1.85,0],[.57,.58,.5]);
+
+// Ears
+const ear1 = sphere(
+  mimi,white,[-.3,2.55,0],[.17,.55,.15]
+);
+const ear2 = sphere(
+  mimi,white,[.3,2.55,0],[.17,.55,.15]
+);
+
+sphere(mimi,pink,[-.3,2.57,.12],[.09,.4,.07]);
+sphere(mimi,pink,[.3,2.57,.12],[.09,.4,.07]);
+
+// Eyes
+sphere(mimi,white,[-.2,1.95,.43],[.14,.17,.08]);
+sphere(mimi,white,[.2,1.95,.43],[.14,.17,.08]);
+
+sphere(mimi,black,[-.18,1.94,.5],[.065,.1,.04]);
+sphere(mimi,black,[.22,1.94,.5],[.065,.1,.04]);
+
+sphere(mimi,pink,[0,1.76,.5],[.11,.08,.06]);
+
+// Rabbit feet
+const rabbitFeet = [];
+
+for (const side of [-1,1]) {
+  const foot = sphere(
+    mimi,white,[side*.28,.35,.15],[.24,.16,.25]
+  );
+  rabbitFeet.push(foot);
+}
+
+// --------------------------------
+// MAGICAL TREE AND DOOR
+// --------------------------------
+
+const tree = new THREE.Group();
+scene.add(tree);
+tree.position.set(0,0,-3);
+
+const trunk = new THREE.Mesh(
+  new THREE.CylinderGeometry(.85,1.1,5,24),
+  brown
+);
+
+trunk.position.y = 2.5;
+trunk.castShadow = true;
+tree.add(trunk);
+
+sphere(tree,green,[-1.1,5,0],[1.5,1.5,1.4]);
+sphere(tree,green,[1.1,5.1,0],[1.6,1.5,1.4]);
+sphere(tree,green,[0,6,0],[1.7,1.5,1.4]);
+
+// Door frame
+const frame = new THREE.Group();
+frame.position.set(0,1.35,.87);
+tree.add(frame);
+
+box(frame,yellow,[0,0,0],[1.8,2.7,.2]);
+
+// Door hinge
+const hinge = new THREE.Group();
+hinge.position.set(-.72,0,.15);
+frame.add(hinge);
+
+const doorPanel = box(
+  hinge,purple,[.36,0,0],[.72,2.48,.12]
+);
+
+sphere(hinge,yellow,[.62,0,.1],[.07,.07,.07]);
+
+// Portal light
+const portal = new THREE.PointLight(
+  "#c46bff",0,5
+);
+portal.position.set(0,1.5,1.4);
+scene.add(portal);
+
+// Portal particles
+const magic = [];
+
+for(let i=0;i<60;i++){
+  const p = sphere(
+    scene,
+    mat("#fff38a"),
+    [0,0,0],
+    [.045,.045,.045]
+  );
+
+  p.visible = false;
+
+  magic.push({
+    mesh:p,
+    angle:Math.random()*Math.PI*2,
+    radius:.5+Math.random()*.9,
+    height:Math.random()*2.5
+  });
+}
+
+// --------------------------------
+// STORY TEXT
+// --------------------------------
+
+const subtitle = document.getElementById("subtitle");
+const bar = document.getElementById("bar");
+
+let elapsed = 0;
+let playing = false;
+let finished = false;
+
+const duration = 76;
+
+function say(text) {
+  subtitle.textContent = text;
+}
+
+// Smooth movement helper
+function move(current,start,end,from,to) {
+  const t = THREE.MathUtils.clamp(
+    (current-start)/(end-start),0,1
+  );
+
+  const smooth = t*t*(3-2*t);
+
+  return THREE.MathUtils.lerp(from,to,smooth);
+}
+
+// --------------------------------
+// STORY ANIMATION
+// --------------------------------
+
+function updateStory(t,dt) {
+
+  // Reset character visibility
+  mimi.visible = t >= 38;
+
+  // Bobo's starting position
+  bobo.position.x = -3;
+  bobo.position.z = 2;
+  bobo.position.y = 0;
+
+  // Bobo wakes up and stretches
+  if(t < 8) {
+    const stretch = Math.sin(t*3)*.1;
+
+    bobo.position.y = Math.abs(Math.sin(t*2))*.08;
+    bobo.scale.y = 1 + stretch;
+
+    arms.forEach(({arm,side}) => {
+      arm.rotation.z = side * Math.sin(t*3)*.5;
+    });
+
+    say("Bobo: Yaaawn! What a beautiful morning! ☀️");
+  }
+
+  // Bobo hears a mysterious noise
+  else if(t < 15) {
+    bobo.rotation.y = Math.sin(t*2)*.2;
+    bobo.position.y = .05;
+
+    if(t < 11) {
+      say("Bobo: Hmmm... did I hear something?");
+    } else {
+      say("A strange magical sound comes from the tree... ✨");
+    }
+  }
+
+  // Bobo walks to the door
+  else if(t < 27) {
+    const x = move(t,15,27,-3,-.5);
+
+    bobo.position.x = x;
+    bobo.position.y = Math.abs(Math.sin(t*7))*.12;
+    bobo.rotation.y = .35;
+
+    legs.forEach(({leg,side}) => {
+      leg.rotation.x = side*Math.sin(t*7)*.65;
+    });
+
+    arms.forEach(({arm,side}) => {
+      arm.rotation.x = side*Math.sin(t*7)*.5;
+    });
+
+    say("Bobo: Who is hiding behind that tree?");
+  }
+
+  // Bobo sees the glowing door
+  else if(t < 35) {
+    bobo.position.x = -.5;
+    bobo.rotation.y = 0;
+
+    say("Bobo: WHOA! A magical door! I must open it!");
+  }
+
+  // Door slowly opens
+  else if(t < 42) {
+    const amount = move(t,35,41,0,-Math.PI*.85);
+    hinge.rotation.y = amount;
+
+    portal.intensity = move(t,35,42,0,5);
+
+    say("Bobo: It's opening! What is inside? 😮");
+  }
+
+  // Mimi appears
+  else if(t < 51) {
+    hinge.rotation.y = -Math.PI*.85;
+    mimi.visible = true;
+
+    mimi.position.x = move(t,42,48,4,1.3);
+    mimi.position.y = Math.abs(Math.sin(t*4))*.12;
+    mimi.rotation.y = -.2;
+
+    bobo.rotation.y = -.6;
+
+    say("Mimi: Hello, little dragon! I'm Mimi! 🐰");
+  }
+
+  // Characters interact
+  else if(t < 60) {
+    mimi.position.x = 1.3;
+    bobo.position.x = -.5;
+
+    mimi.position.y = Math.abs(Math.sin(t*3))*.12;
+    bobo.position.y = Math.abs(Math.sin(t*3))*.1;
+
+    arms[1].arm.rotation.z = -.8;
+
+    say("Bobo: I'm Bobo! Are you from the magical world?");
+  }
+
+  // Magical portal activates
+  else if(t < 68) {
+    portal.intensity = 7;
+    hinge.rotation.y = -Math.PI*.85;
+
+    say("Mimi: Yes! Come with me. Our adventure begins now!");
+  }
+
+  // Both move towards portal
+  else {
+    const x = move(t,68,75,-.5,-2);
+
+    bobo.position.x = x;
+    mimi.position.x = x+1.7;
+
+    bobo.position.y = Math.abs(Math.sin(t*6))*.12;
+    mimi.position.y = Math.abs(Math.sin(t*6))*.12;
+
+    bobo.rotation.y = -.2;
+    mimi.rotation.y = -.2;
+
+    say("✨ Together: Let's explore the magical world! ✨");
+  }
+
+  // Flapping wings
+  wings.forEach(({wing,side}) => {
+    wing.rotation.z =
+      side * (-.2 + Math.sin(t*10)*.35);
+  });
+
+  // Magical particles
+  const active = t > 33;
+
+  magic.forEach((p,i) => {
+    p.mesh.visible = active;
+
+    if(active) {
+      const a = p.angle + t*1.8;
+
+      p.mesh.position.set(
+        0 + Math.cos(a)*p.radius,
+        1.5 + Math.sin(a*2)*.5 + p.height*.3,
+        1.5 + Math.sin(a)*p.radius*.4
+      );
+    }
+  });
+
+  // Gentle camera movement
+  camera.position.x = Math.sin(t*.25)*.3;
+  camera.lookAt(0,2,0);
+
+  // Door glow
+  portal.intensity = Math.max(
+    portal.intensity*.98,
+    t>35 ? 2 : 0
+  );
+}
+
+// --------------------------------
+// PLAY AND REPLAY
+// --------------------------------
+
+function resetStory() {
+  elapsed = 0;
+  finished = false;
+
+  hinge.rotation.y = 0;
+  portal.intensity = 0;
+
+  bobo.position.set(-3,0,2);
+  mimi.position.set(4,0,2);
+  mimi.visible = false;
+
+  magic.forEach(p => p.mesh.visible = false);
+
+  say("Episode 1: The Magical Door ✨");
+  bar.style.width = "0%";
+}
+
+function playStory() {
+  resetStory();
+  playing = true;
+  document.getElementById("play").textContent = "⏸ Playing...";
+}
+
+document.getElementById("play").onclick = () => {
+  if(playing) {
+    playing = false;
+    document.getElementById("play").textContent = "▶ Resume";
+  } else if(!finished) {
+    playing = true;
+    document.getElementById("play").textContent = "⏸ Pause";
+  } else {
+    playStory();
+  }
+};
+
+document.getElementById("replay").onclick = playStory;
+
+// --------------------------------
+// MAIN RENDER LOOP
+// --------------------------------
+
+let previous = 0;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+
+  const dt = Math.min((now-previous)/1000,.05);
+  previous = now;
+
+  if(playing && !finished) {
+    elapsed += dt;
+
+    updateStory(elapsed,dt);
+
+    bar.style.width =
+      Math.min(elapsed/duration*100,100) + "%";
+
+    if(elapsed >= duration) {
+      playing = false;
+      finished = true;
+
+      say("The adventure has just begun! ❤️ Watch Episode 2 soon!");
+      document.getElementById("play").textContent = "▶ Play Again";
+    }
+  }
+
+  renderer.render(scene,camera);
+}
+
+requestAnimationFrame(animate);
+
+// --------------------------------
+// RESIZE
+// --------------------------------
+
+window.addEventListener("resize",() => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(
+    window.innerWidth,window.innerHeight
+  );
+});
+
+</script>
+</body>
+</html>
